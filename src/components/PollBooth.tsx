@@ -1,0 +1,47 @@
+import type { CSSProperties } from "react";
+import type { PollState } from "../domain/poll";
+import { totalVotes } from "../domain/poll";
+
+type PollBoothProps = {
+  poll: PollState;
+  onVote: (optionId: string) => void;
+  onShowResults: () => void;
+  showResults: boolean;
+};
+
+export function PollBooth({ poll, onVote, onShowResults, showResults }: PollBoothProps) {
+  const total = totalVotes(poll);
+
+  return (
+    <section className="poll-booth" aria-labelledby="poll-question">
+      <div className="poll-heading-row">
+        <div>
+          <p className="section-kicker">투표 화면</p>
+          <h2 id="poll-question">{poll.question}</h2>
+        </div>
+        <strong className="total-pill">총 {total}표</strong>
+      </div>
+
+      <div className="vote-grid">
+        {poll.options.map((option) => (
+          <button
+            className="vote-button"
+            key={option.id}
+            type="button"
+            style={{ "--option-color": option.color } as CSSProperties}
+            onClick={() => onVote(option.id)}
+            aria-label={`${option.label}에 투표`}
+            aria-describedby={`${option.id}-count`}
+          >
+            <span>{option.label}</span>
+            <strong id={`${option.id}-count`}>{option.votes}표</strong>
+          </button>
+        ))}
+      </div>
+
+      <button className="primary-button" type="button" onClick={onShowResults}>
+        {showResults ? "결과 업데이트" : "결과 보기"}
+      </button>
+    </section>
+  );
+}
