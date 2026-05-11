@@ -11,5 +11,7 @@ export default defineConfig({
     globals: true,
     setupFiles: "./src/test/setup.tsx",
     css: true,
+    include: ["src/**/*.{test,spec}.ts", "src/**/*.{test,spec}.tsx"],
+    exclude: ["tests/**"],
   },
 } as any);
