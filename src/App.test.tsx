@@ -13,6 +13,7 @@ describe("Live Class Poll & Graph Maker", () => {
     await user.click(screen.getByRole("button", { name: /치킨에 투표/ }));
 
     expect(screen.getByText("총 3표")).toBeInTheDocument();
+    expect(screen.queryByText("피자 2표")).not.toBeInTheDocument();
     expect(screen.getByTestId("live-status")).toHaveTextContent("치킨 1표, 전체 3표");
   });
 
@@ -21,6 +22,7 @@ describe("Live Class Poll & Graph Maker", () => {
     render(<App />);
 
     expect(screen.queryByRole("heading", { name: "결과 그래프" })).not.toBeInTheDocument();
+    expect(screen.queryByText("피자 2표")).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "결과 보기" }));
 
@@ -28,6 +30,7 @@ describe("Live Class Poll & Graph Maker", () => {
     expect(screen.getByTestId("bar-chart")).toBeInTheDocument();
     expect(screen.getByTestId("pie-chart")).toBeInTheDocument();
     expect(screen.getByTestId("strip-graph")).toBeInTheDocument();
+    expect(screen.getByText("피자: 0표, 0%")).toBeInTheDocument();
   });
 
   it("updates the poll question and option labels from teacher controls", async () => {
@@ -110,6 +113,6 @@ describe("Live Class Poll & Graph Maker", () => {
     expect(resultSummary).toBeInTheDocument();
     expect(pizzaRow).toHaveTextContent("피자");
     expect(pizzaRow).toHaveTextContent("2표");
-    expect(pizzaRow).toHaveTextContent("67%");
+    expect(pizzaRow).toHaveTextContent("66.7%");
   });
 });

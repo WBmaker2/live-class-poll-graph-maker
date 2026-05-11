@@ -31,10 +31,10 @@ export function PollBooth({ poll, onVote, onShowResults, showResults }: PollBoot
             style={{ "--option-color": option.color } as CSSProperties}
             onClick={() => onVote(option.id)}
             aria-label={`${option.label}에 투표`}
-            aria-describedby={`${option.id}-count`}
+            aria-describedby={showResults ? `${option.id}-count` : undefined}
           >
             <span>{option.label}</span>
-            <strong id={`${option.id}-count`}>{option.votes}표</strong>
+            {showResults ? <strong id={`${option.id}-count`}>{option.votes}표</strong> : null}
           </button>
         ))}
       </div>

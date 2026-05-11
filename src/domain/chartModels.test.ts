@@ -38,16 +38,38 @@ describe("chart model helpers", () => {
     poll = castVote(poll, "burger");
 
     expect(buildStripSegments(poll)).toEqual([
-      { id: "pizza", label: "피자", votes: 2, color: "#2563eb", percent: 67 },
-      { id: "chicken", label: "치킨", votes: 0, color: "#dc2626", percent: 0 },
+      {
+        id: "pizza",
+        label: "피자",
+        votes: 2,
+        color: "#2563eb",
+        percent: 67,
+        displayPercent: "66.7",
+      },
+      {
+        id: "chicken",
+        label: "치킨",
+        votes: 0,
+        color: "#dc2626",
+        percent: 0,
+        displayPercent: "0",
+      },
       {
         id: "tteokbokki",
         label: "떡볶이",
         votes: 0,
         color: "#16a34a",
         percent: 0,
+        displayPercent: "0",
       },
-      { id: "burger", label: "햄버거", votes: 1, color: "#f59e0b", percent: 33 },
+      {
+        id: "burger",
+        label: "햄버거",
+        votes: 1,
+        color: "#f59e0b",
+        percent: 33,
+        displayPercent: "33.3",
+      },
     ]);
   });
 
@@ -79,6 +101,7 @@ describe("chart model helpers", () => {
     expect(segments[1].percent).toBe(33);
     expect(segments[2].percent).toBe(33);
     expect(segments[3].percent).toBe(0);
+    expect(segments.map((segment) => segment.displayPercent)).toEqual(["33.3", "33.3", "33.3", "0"]);
     expect(segments.filter((segment) => segment.votes > 0).every((segment) => segment.percent > 0)).toBe(true);
   });
 });

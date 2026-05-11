@@ -8,7 +8,19 @@ export type StripSegment = {
   votes: number;
   color: string;
   percent: number;
+  displayPercent: string;
 };
+
+function formatDisplayPercent(votes: number, total: number): string {
+  if (total === 0) {
+    return "0";
+  }
+
+  const percent = (votes / total) * 100;
+  const rounded = Math.round(percent * 10) / 10;
+
+  return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
+}
 
 export function buildBarChartData(poll: PollState): ChartData<"bar", number[], string> {
   return {
@@ -51,6 +63,7 @@ export function buildStripSegments(poll: PollState): StripSegment[] {
       votes: option.votes,
       color: option.color,
       percent: 0,
+      displayPercent: "0",
     }));
   }
 
@@ -82,6 +95,7 @@ export function buildStripSegments(poll: PollState): StripSegment[] {
     votes: option.votes,
     color: option.color,
     percent: rounded[index] ?? 0,
+    displayPercent: formatDisplayPercent(option.votes, total),
   }));
 }
 

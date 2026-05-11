@@ -51,7 +51,7 @@ export function ResultDashboard({ poll }: ResultDashboardProps) {
               <tr key={segment.id}>
                 <th scope="row">{segment.label}</th>
                 <td>{segment.votes}표</td>
-                <td>{segment.percent}%</td>
+                <td>{segment.displayPercent}%</td>
               </tr>
             ))}
           </tbody>
@@ -110,9 +110,9 @@ export function ResultDashboard({ poll }: ResultDashboardProps) {
                   "--segment-color": segment.color,
                   width: `${segment.percent}%`,
                 } as CSSProperties}
-                title={`${segment.label} ${segment.percent}%`}
+                title={`${segment.label} ${segment.displayPercent}%`}
               >
-                {segment.percent >= 12 ? `${segment.label} ${segment.percent}%` : ""}
+                {segment.percent >= 12 ? `${segment.label} ${segment.displayPercent}%` : ""}
               </div>
             ))}
           </div>
@@ -120,7 +120,7 @@ export function ResultDashboard({ poll }: ResultDashboardProps) {
             {stripSegments.map((segment) => (
               <li key={segment.id}>
                 <span style={{ backgroundColor: segment.color }} />
-                {segment.label}: {segment.votes}표, {segment.percent}%
+                {segment.label}: {segment.votes}표, {segment.displayPercent}%
               </li>
             ))}
           </ul>
