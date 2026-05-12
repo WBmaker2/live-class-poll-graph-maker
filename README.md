@@ -23,6 +23,30 @@ npm install
 npm run dev
 ```
 
+## GitHub Pages 배포 준비
+
+이 앱은 `/.github/workflows/deploy-pages.yml`에서 `main` 브랜치 푸시 또는 수동 실행(`workflow_dispatch`)으로 Pages 빌드를 수행합니다.
+
+빌드 설정은 다음 규칙을 따릅니다.
+
+- `GITHUB_PAGES=true npm run build` 실행 시 `vite.config.ts`의 `base`가 `/live-class-poll-graph-maker/`로 변경됩니다.
+- Firebase 연동이 필요한 경우, GitHub Actions의 repository `Variables` 또는 `Secrets`에 `VITE_FIREBASE_*` 접두사의 환경변수를 등록해 `import.meta.env.VITE_FIREBASE_*`로 주입합니다.
+
+등록 권장 항목 예시:
+
+- `VITE_FIREBASE_API_KEY`
+- `VITE_FIREBASE_AUTH_DOMAIN`
+- `VITE_FIREBASE_PROJECT_ID`
+- `VITE_FIREBASE_STORAGE_BUCKET`
+- `VITE_FIREBASE_MESSAGING_SENDER_ID`
+- `VITE_FIREBASE_APP_ID`
+
+최종 공개 확인 기준(현재 네트워크 push 미실행 기준):
+
+- GitHub Pages 워크플로우가 `build`, `deploy` 작업을 모두 성공하는 것
+- 배포 페이지 접속 URL에서 앱이 `base` 경로를 고려해 정상 렌더링되는 것
+- 기본 화면 진입 및 투표/그래프 보기 동작이 표시되는 것
+
 ## 검증
 
 ```bash
