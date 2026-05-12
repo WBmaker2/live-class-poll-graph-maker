@@ -7,9 +7,10 @@ type PollBoothProps = {
   onVote: (optionId: string) => void;
   onShowResults: () => void;
   showResults: boolean;
+  isBusy?: boolean;
 };
 
-export function PollBooth({ poll, onVote, onShowResults, showResults }: PollBoothProps) {
+export function PollBooth({ poll, onVote, onShowResults, showResults, isBusy = false }: PollBoothProps) {
   const total = totalVotes(poll);
 
   return (
@@ -32,6 +33,7 @@ export function PollBooth({ poll, onVote, onShowResults, showResults }: PollBoot
             onClick={() => onVote(option.id)}
             aria-label={`${option.label}에 투표`}
             aria-describedby={showResults ? `${option.id}-count` : undefined}
+            disabled={isBusy}
           >
             <span>{option.label}</span>
             {showResults ? <strong id={`${option.id}-count`}>{option.votes}표</strong> : null}
@@ -39,7 +41,7 @@ export function PollBooth({ poll, onVote, onShowResults, showResults }: PollBoot
         ))}
       </div>
 
-      <button className="primary-button" type="button" onClick={onShowResults}>
+      <button className="primary-button" type="button" onClick={onShowResults} disabled={isBusy}>
         {showResults ? "결과 업데이트" : "결과 보기"}
       </button>
     </section>

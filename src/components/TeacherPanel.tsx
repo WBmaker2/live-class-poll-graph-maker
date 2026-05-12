@@ -144,7 +144,7 @@ export function TeacherPanel({
             ))}
           </select>
           <button
-            className="ghost-button"
+            className="secondary-button"
             type="button"
             onClick={handlePresetApply}
           >

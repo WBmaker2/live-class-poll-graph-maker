@@ -196,6 +196,21 @@ section {
   outline: 0;
 }
 
+.secondary-button {
+  min-height: 40px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  color: #0f172a;
+  font-weight: 700;
+}
+
+.secondary-button:hover,
+.secondary-button:focus-visible {
+  background: #eff6ff;
+  outline: 0;
+}
+
 .field {
   display: grid;
   gap: 6px;
@@ -266,6 +281,34 @@ section {
 .field-with-help {
   display: grid;
   gap: 6px;
+}
+
+.mode-banner {
+  margin: 0;
+}
+
+.room-panel .room-form {
+  display: grid;
+  gap: 8px;
+}
+
+.room-panel .room-form button {
+  width: 100%;
+}
+
+.room-panel .room-url-block {
+  display: grid;
+  gap: 6px;
+}
+
+.room-panel .room-url-block input {
+  width: 100%;
+  min-height: 40px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  padding: 8px 10px;
+  outline: 0;
+  background: #f8fafc;
 }
 
 .field-warning {

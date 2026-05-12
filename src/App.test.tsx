@@ -17,6 +17,15 @@ describe("Live Class Poll & Graph Maker", () => {
     expect(screen.getByTestId("live-status")).toHaveTextContent("치킨 1표, 전체 3표");
   });
 
+  it("shows room sharing controls in local mode by default", () => {
+    render(<App />);
+
+    expect(screen.getAllByText("로컬 모드")).toHaveLength(2);
+    expect(screen.getByRole("textbox", { name: "방 코드" })).toHaveValue("classroom");
+    expect(screen.getByText("공유 링크")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "공유 링크 복사" })).toBeInTheDocument();
+  });
+
   it("keeps results hidden until the teacher asks to see them", async () => {
     const user = userEvent.setup();
     render(<App />);
