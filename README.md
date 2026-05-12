@@ -25,14 +25,24 @@ npm run dev
 
 ## GitHub Pages 배포 준비
 
-이 앱은 `/.github/workflows/deploy-pages.yml`에서 `main` 브랜치 푸시 또는 수동 실행(`workflow_dispatch`)으로 Pages 빌드를 수행합니다.
+이 앱은 `.github/workflows/deploy-pages.yml`에서 `main` 브랜치 푸시 또는 수동 실행(`workflow_dispatch`)으로 Pages 빌드를 수행합니다.
 
 빌드 설정은 다음 규칙을 따릅니다.
 
 - `GITHUB_PAGES=true npm run build` 실행 시 `vite.config.ts`의 `base`가 `/live-class-poll-graph-maker/`로 변경됩니다.
-- Firebase 연동이 필요한 경우, GitHub Actions의 repository `Variables` 또는 `Secrets`에 `VITE_FIREBASE_*` 접두사의 환경변수를 등록해 `import.meta.env.VITE_FIREBASE_*`로 주입합니다.
+- `VITE_FIREBASE_*`는 클라이언트 번들에 노출되는 공개 설정값이므로 민감한 비밀키를 넣지 않습니다.
+- GitHub Actions의 repository `Variables` 또는 `Secrets`에 `VITE_FIREBASE_*` 접두사의 환경변수를 등록해 빌드 시점에 주입합니다. 현재 워크플로는 아래와 같이 `vars`를 우선하고, 값이 없으면 `secrets`를 대체하도록 매핑합니다.
 
-등록 권장 항목 예시:
+현재 매핑 예시(워크플로에 반영됨):
+
+- `VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY || secrets.VITE_FIREBASE_API_KEY }}`
+- `VITE_FIREBASE_AUTH_DOMAIN: ${{ vars.VITE_FIREBASE_AUTH_DOMAIN || secrets.VITE_FIREBASE_AUTH_DOMAIN }}`
+- `VITE_FIREBASE_PROJECT_ID: ${{ vars.VITE_FIREBASE_PROJECT_ID || secrets.VITE_FIREBASE_PROJECT_ID }}`
+- `VITE_FIREBASE_STORAGE_BUCKET: ${{ vars.VITE_FIREBASE_STORAGE_BUCKET || secrets.VITE_FIREBASE_STORAGE_BUCKET }}`
+- `VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ vars.VITE_FIREBASE_MESSAGING_SENDER_ID || secrets.VITE_FIREBASE_MESSAGING_SENDER_ID }}`
+- `VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID || secrets.VITE_FIREBASE_APP_ID }}`
+
+등록 권장 항목:
 
 - `VITE_FIREBASE_API_KEY`
 - `VITE_FIREBASE_AUTH_DOMAIN`
@@ -41,7 +51,7 @@ npm run dev
 - `VITE_FIREBASE_MESSAGING_SENDER_ID`
 - `VITE_FIREBASE_APP_ID`
 
-최종 공개 확인 기준(현재 네트워크 push 미실행 기준):
+배포 완료 확인 기준:
 
 - GitHub Pages 워크플로우가 `build`, `deploy` 작업을 모두 성공하는 것
 - 배포 페이지 접속 URL에서 앱이 `base` 경로를 고려해 정상 렌더링되는 것
