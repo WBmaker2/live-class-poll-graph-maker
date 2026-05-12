@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { createDefaultPoll } from "./data/presetPoll";
+import { applyPollPreset, pollPresets } from "./data/pollPresets";
 import {
   castVote,
   resetVotes,
@@ -56,6 +57,19 @@ export default function App() {
     setLiveMessage("투표가 초기화되었습니다.");
   }
 
+  function handleApplyPreset(presetId: string) {
+    const preset = pollPresets.find((item) => item.id === presetId);
+
+    if (!preset) {
+      return;
+    }
+
+    setPoll((current) => applyPollPreset(current, preset));
+    setShowResults(false);
+    setConfirmReset(false);
+    setLiveMessage("수업 주제를 불러왔습니다.");
+  }
+
   return (
     <main className="app-shell">
       <section className="app-hero" aria-labelledby="app-title">
@@ -74,9 +88,11 @@ export default function App() {
 
         <TeacherPanel
           poll={poll}
+          presets={pollPresets}
           confirmReset={confirmReset}
           onQuestionChange={handleQuestionChange}
           onOptionLabelChange={handleOptionLabelChange}
+          onApplyPreset={handleApplyPreset}
           onRequestReset={handleRequestReset}
         />
       </div>

@@ -46,6 +46,23 @@ describe("Live Class Poll & Graph Maker", () => {
     expect(screen.getByRole("button", { name: /과학관에 투표/ })).toBeInTheDocument();
   });
 
+  it("loads a preset and resets votes after one vote", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(screen.getByRole("button", { name: /피자에 투표/ }));
+    expect(screen.getByText("총 1표")).toBeInTheDocument();
+    await user.selectOptions(screen.getByRole("combobox", { name: "수업 주제 불러오기" }), "field-trip");
+    await user.click(screen.getByRole("button", { name: "주제 적용" }));
+
+    expect(
+      screen.getByRole("heading", { name: "현장체험학습으로 가고 싶은 곳은?" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /과학관에 투표/ })).toBeInTheDocument();
+    expect(screen.getByText("총 0표")).toBeInTheDocument();
+    expect(screen.getByTestId("live-status")).toHaveTextContent("수업 주제를 불러왔습니다.");
+  });
+
   it("requires confirmation before resetting all votes", async () => {
     const user = userEvent.setup();
     render(<App />);
@@ -71,6 +88,20 @@ describe("Live Class Poll & Graph Maker", () => {
     const promptRegion = screen.getByRole("region", { name: "그래프 해석 질문" });
     expect(within(promptRegion).getByText(/현재 1등: 떡볶이/)).toBeInTheDocument();
     expect(within(promptRegion).getByText(/어떤 그래프에서 1등을 가장 빨리 찾을 수 있나요/)).toBeInTheDocument();
+  });
+
+  it("shows compact classroom discussion steps", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(screen.getByRole("button", { name: /피자에 투표/ }));
+    await user.click(screen.getByRole("button", { name: "결과 보기" }));
+
+    const promptRegion = screen.getByRole("region", { name: "그래프 해석 질문" });
+    expect(within(promptRegion).getByText("수업 토론 순서")).toBeInTheDocument();
+    expect(within(promptRegion).getByText("막대그래프에서 가장 많은 선택지를 찾기")).toBeInTheDocument();
+    expect(within(promptRegion).getByText("원그래프에서 전체 중 차지하는 비율 말하기")).toBeInTheDocument();
+    expect(within(promptRegion).getByText("띠그래프에서 비슷한 비율끼리 비교하기")).toBeInTheDocument();
   });
 
   it("keeps question in sync when a blank question is entered", async () => {

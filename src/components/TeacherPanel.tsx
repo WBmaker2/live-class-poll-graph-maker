@@ -1,19 +1,24 @@
 import { useEffect, useState } from "react";
 import type { PollState } from "../domain/poll";
+import type { PollPreset } from "../data/pollPresets";
 
 type TeacherPanelProps = {
   poll: PollState;
+  presets: PollPreset[];
   confirmReset: boolean;
   onQuestionChange: (question: string) => void;
   onOptionLabelChange: (optionId: string, label: string) => void;
+  onApplyPreset: (presetId: string) => void;
   onRequestReset: () => void;
 };
 
 export function TeacherPanel({
   poll,
+  presets,
   confirmReset,
   onQuestionChange,
   onOptionLabelChange,
+  onApplyPreset,
   onRequestReset,
 }: TeacherPanelProps) {
   const [draftQuestion, setDraftQuestion] = useState(poll.question);
@@ -22,6 +27,7 @@ export function TeacherPanel({
   );
   const [questionError, setQuestionError] = useState("");
   const [labelErrors, setLabelErrors] = useState<Record<string, string>>({});
+  const [selectedPresetId, setSelectedPresetId] = useState("");
   const optionLabelSignature = poll.options.map((option) => `${option.id}:${option.label}`).join("|");
 
   useEffect(() => {
@@ -33,6 +39,10 @@ export function TeacherPanel({
     setDraftLabels(Object.fromEntries(poll.options.map((option) => [option.id, option.label])));
     setLabelErrors({});
   }, [optionLabelSignature]);
+
+  useEffect(() => {
+    setSelectedPresetId("");
+  }, [poll.question, optionLabelSignature]);
 
   function handleQuestionChange(value: string) {
     setDraftQuestion(value);
@@ -85,6 +95,14 @@ export function TeacherPanel({
     setLabelErrors((currentState) => ({ ...currentState, [optionId]: "" }));
   }
 
+  function handlePresetApply() {
+    if (!selectedPresetId) {
+      return;
+    }
+
+    onApplyPreset(selectedPresetId);
+  }
+
   return (
     <section className="teacher-panel" aria-labelledby="teacher-panel-title">
       <div>
@@ -107,6 +125,33 @@ export function TeacherPanel({
           {questionError}
         </p>
       ) : null}
+
+      <label className="field">
+        <span>수업 주제 불러오기</span>
+        <div className="preset-controls">
+          <select
+            value={selectedPresetId}
+            onChange={(event) => setSelectedPresetId(event.target.value)}
+            aria-label="수업 주제 불러오기"
+          >
+            <option value="" disabled>
+              주제 선택
+            </option>
+            {presets.map((preset) => (
+              <option key={preset.id} value={preset.id}>
+                {preset.title}
+              </option>
+            ))}
+          </select>
+          <button
+            className="ghost-button"
+            type="button"
+            onClick={handlePresetApply}
+          >
+            주제 적용
+          </button>
+        </div>
+      </label>
 
       <div className="option-editor-grid" aria-label="선택지 편집">
         {poll.options.map((option, index) => (

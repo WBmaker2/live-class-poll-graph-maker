@@ -131,6 +131,14 @@ export function ResultDashboard({ poll }: ResultDashboardProps) {
         <p>현재 1등: {leaderText}</p>
         <p>어떤 그래프에서 1등을 가장 빨리 찾을 수 있나요?</p>
         <p>전체에서 차지하는 비율을 말할 때는 어떤 그래프가 더 편한가요?</p>
+        <div className="discussion-order">
+          <h4>수업 토론 순서</h4>
+          <ol>
+            <li>막대그래프에서 가장 많은 선택지를 찾기</li>
+            <li>원그래프에서 전체 중 차지하는 비율 말하기</li>
+            <li>띠그래프에서 비슷한 비율끼리 비교하기</li>
+          </ol>
+        </div>
       </section>
     </section>
   );
