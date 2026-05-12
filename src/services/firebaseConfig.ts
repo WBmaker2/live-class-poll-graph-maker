@@ -19,9 +19,17 @@ export type FirebaseRuntime = {
   missingKeys: string[];
 };
 
+const FIREBASE_ENV: Record<(typeof REQUIRED_FIREBASE_KEYS)[number], EnvValue> = {
+  VITE_FIREBASE_API_KEY: import.meta.env.VITE_FIREBASE_API_KEY,
+  VITE_FIREBASE_AUTH_DOMAIN: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
+  VITE_FIREBASE_PROJECT_ID: import.meta.env.VITE_FIREBASE_PROJECT_ID,
+  VITE_FIREBASE_STORAGE_BUCKET: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
+  VITE_FIREBASE_MESSAGING_SENDER_ID: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
+  VITE_FIREBASE_APP_ID: import.meta.env.VITE_FIREBASE_APP_ID,
+};
+
 function readEnvValue(key: string): string {
-  const env = (import.meta as { env?: Record<string, EnvValue> })?.env ?? {};
-  const value = env[key];
+  const value = FIREBASE_ENV[key as (typeof REQUIRED_FIREBASE_KEYS)[number]];
 
   return typeof value === "string" ? value.trim() : "";
 }
