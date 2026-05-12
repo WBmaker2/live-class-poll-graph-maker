@@ -39,6 +39,8 @@ npm run dev
 
 ## Firebase 설정
 
+현재 배포용 Firebase 프로젝트는 `live-class-poll-wbmaker2`입니다. `.firebaserc`의 기본 프로젝트도 이 값으로 맞춰 두었습니다.
+
 `.env.example`을 복사해 환경 파일을 만들고, 다음 값들을 설정하세요.
 
 ```bash
@@ -86,6 +88,8 @@ service cloud.firestore {
 
 - Firebase CLI: `firebase deploy --only firestore:rules`
 - Firebase Console: 규칙 탭에 동일 내용을 반영
+
+현재 프로젝트(`live-class-poll-wbmaker2`)에는 기본 Firestore 데이터베이스와 위 규칙이 배포되어 있습니다.
 
 ## 보안 주의
 
