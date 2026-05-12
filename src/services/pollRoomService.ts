@@ -7,7 +7,6 @@ import {
   getDoc,
   onSnapshot,
   runTransaction,
-  setDoc,
   updateDoc,
 } from "firebase/firestore";
 import { getFirebaseRuntime } from "./firebaseConfig";
@@ -162,10 +161,13 @@ export async function ensurePollRoom(roomId: string, fallbackPoll: PollState): P
 
   const normalizedRoomId = normalizeRoomId(roomId);
   const roomRef = doc(db, "pollRooms", normalizedRoomId);
-  const existing = await getDoc(roomRef);
-  if (!existing.exists()) {
-    await setDoc(roomRef, getPollDocument(fallbackPoll));
-  }
+
+  await runTransaction(db, async (transaction) => {
+    const snapshot = await transaction.get(roomRef);
+    if (!snapshot.exists()) {
+      transaction.set(roomRef, getPollDocument(fallbackPoll));
+    }
+  });
 }
 
 export function listenToPollRoom(
