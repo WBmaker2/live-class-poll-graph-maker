@@ -26,6 +26,7 @@ export default function App() {
     resetVotes,
     setResultsVisible,
     changeRoom,
+    errorMessage,
   } = useClassroomPoll(initialPoll);
 
   return (
@@ -33,7 +34,7 @@ export default function App() {
       <section className="app-hero" aria-labelledby="app-title">
         <p className="app-kicker">수학 · 창체 융합</p>
         <h1 id="app-title">우리 반 통계청</h1>
-        <p>투표 결과를 막대그래프, 원그래프로 바꾸어 비교합니다.</p>
+        <p>투표 결과를 막대그래프, 원그래프, 띠그래프로 바꾸어 비교합니다.</p>
       </section>
 
       <RoomPanel roomId={roomId} roomUrl={roomUrl} mode={mode} onRoomChange={changeRoom} />
@@ -55,6 +56,12 @@ export default function App() {
       <p className="mode-banner" role="status" aria-live="polite">
         {statusMessage}
       </p>
+
+      {errorMessage ? (
+        <p className="field-warning mode-error" role="status" aria-live="polite">
+          {errorMessage}
+        </p>
+      ) : null}
 
       <div className="live-status sr-only" role="status" aria-live="polite" data-testid="live-status">
         {liveMessage}

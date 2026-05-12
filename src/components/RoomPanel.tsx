@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { normalizeRoomId } from "../services/pollRoomService";
 
 type RoomPanelProps = {
   roomId: string;
@@ -20,9 +21,15 @@ export function RoomPanel({
     setDraftRoomId(roomId);
   }, [roomId]);
 
+  function syncRoomValue(inputRoomId: string) {
+    const normalizedRoomId = normalizeRoomId(inputRoomId);
+    setDraftRoomId(normalizedRoomId);
+    onRoomChange(normalizedRoomId);
+  }
+
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    onRoomChange(draftRoomId);
+    syncRoomValue(draftRoomId);
   }
 
   async function handleCopy() {
@@ -59,7 +66,7 @@ export function RoomPanel({
           <input
             value={draftRoomId}
             onChange={(event) => setDraftRoomId(event.target.value)}
-            onBlur={() => onRoomChange(draftRoomId)}
+            onBlur={() => syncRoomValue(draftRoomId)}
             maxLength={32}
             aria-label="방 코드"
           />

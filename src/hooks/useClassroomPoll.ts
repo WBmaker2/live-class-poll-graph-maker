@@ -65,11 +65,32 @@ function getModeMessage(mode: ClassroomMode): string {
   return mode === "firebase" ? "Firebase 실시간 모드" : "로컬 모드";
 }
 
+function arePollsEquivalent(left: PollState, right: PollState): boolean {
+  if (left.question !== right.question) {
+    return false;
+  }
+
+  if (left.options.length !== right.options.length) {
+    return false;
+  }
+
+  return left.options.every((leftOption, index) => {
+    const rightOption = right.options[index];
+    return (
+      leftOption.id === rightOption?.id &&
+      leftOption.label === rightOption?.label &&
+      leftOption.votes === rightOption?.votes &&
+      leftOption.color === rightOption?.color
+    );
+  });
+}
+
 export function useClassroomPoll(initialPoll: PollState): UseClassroomPollReturn {
   const [poll, setPoll] = useState<PollState>(initialPoll);
   const [showResults, setShowResults] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
   const [roomId, setRoomId] = useState(() => getInitialRoomId());
+  const [isRemoteActive, setIsRemoteActive] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [liveMessage, setLiveMessage] = useState("");
   const [isConnecting, setIsConnecting] = useState(false);
@@ -84,6 +105,7 @@ export function useClassroomPoll(initialPoll: PollState): UseClassroomPollReturn
 
   const runtime = getFirebaseRuntime();
   const isFirebaseEnabled = runtime.configured && runtime.db != null;
+  const useRemoteWrites = isFirebaseEnabled && isRemoteActive;
 
   useEffect(() => {
     mountedRef.current = true;
@@ -97,12 +119,17 @@ export function useClassroomPoll(initialPoll: PollState): UseClassroomPollReturn
     setStatusMessage(getModeMessage(isFirebaseEnabled ? "firebase" : "local"));
     if (!isFirebaseEnabled) {
       setIsConnecting(false);
+      setIsRemoteActive(false);
+      setMode("local");
+      setStatusMessage(getModeMessage("local"));
       return;
     }
 
     setIsConnecting(true);
+    setIsRemoteActive(false);
+    setMode("firebase");
+    setStatusMessage("Firebase 실시간 모드 연결 중...");
     setErrorMessage("");
-    setStatusMessage(getModeMessage("firebase"));
 
     let unsubscribe = () => {};
     let cancelled = false;
@@ -123,6 +150,8 @@ export function useClassroomPoll(initialPoll: PollState): UseClassroomPollReturn
           setPoll(nextPoll);
           setShowResults(nextShowResults);
           setIsConnecting(false);
+          setIsRemoteActive(true);
+          setMode("firebase");
           setErrorMessage("");
           setStatusMessage("Firebase 실시간 모드");
         };
@@ -138,6 +167,7 @@ export function useClassroomPoll(initialPoll: PollState): UseClassroomPollReturn
 
             setErrorMessage(`실시간 연결 오류: ${error.message}`);
             setIsConnecting(false);
+            setIsRemoteActive(false);
             setMode("local");
             setStatusMessage("로컬 모드");
           },
@@ -149,6 +179,7 @@ export function useClassroomPoll(initialPoll: PollState): UseClassroomPollReturn
 
         setErrorMessage(`${error}`);
         setIsConnecting(false);
+        setIsRemoteActive(false);
         setMode("local");
         setStatusMessage("로컬 모드");
       }
@@ -157,6 +188,7 @@ export function useClassroomPoll(initialPoll: PollState): UseClassroomPollReturn
     return () => {
       cancelled = true;
       unsubscribe();
+      setIsRemoteActive(false);
     };
   }, [isFirebaseEnabled, roomId]);
 
@@ -188,7 +220,7 @@ export function useClassroomPoll(initialPoll: PollState): UseClassroomPollReturn
 
     setConfirmReset(false);
 
-    if (!isFirebaseEnabled) {
+    if (!useRemoteWrites) {
       const updated = castVote(poll, optionId);
       const selectedUpdated = updated.options.find((option) => option.id === optionId);
       setPoll(updated);
@@ -205,7 +237,7 @@ export function useClassroomPoll(initialPoll: PollState): UseClassroomPollReturn
       .catch(() => {
         setErrorMessage("투표 저장 중 오류가 발생했습니다.");
       });
-  }, [isFirebaseEnabled, poll, roomId]);
+  }, [useRemoteWrites, poll, roomId]);
 
   const onQuestionChange = useCallback(
     (question: string) => {
@@ -213,7 +245,7 @@ export function useClassroomPoll(initialPoll: PollState): UseClassroomPollReturn
       const isSameQuestion = nextPoll.question === poll.question;
       const normalized = question.trim();
 
-      if (!isSameQuestion && isFirebaseEnabled) {
+      if (!isSameQuestion && useRemoteWrites) {
         void updateRemoteQuestion(roomId, normalized);
       }
 
@@ -225,7 +257,7 @@ export function useClassroomPoll(initialPoll: PollState): UseClassroomPollReturn
       setConfirmReset(false);
       setLiveMessage("");
     },
-    [isFirebaseEnabled, poll, roomId],
+      [useRemoteWrites, poll, roomId],
   );
 
   const onOptionLabelChange = useCallback(
@@ -233,7 +265,7 @@ export function useClassroomPoll(initialPoll: PollState): UseClassroomPollReturn
       const previousLabel = poll.options.find((option) => option.id === optionId)?.label ?? "";
       const nextPoll = updateOptionLabel(poll, optionId, label);
       const normalized = label.trim();
-      if (!isFirebaseEnabled) {
+      if (!useRemoteWrites) {
         setPoll(nextPoll);
         setConfirmReset(false);
         return;
@@ -245,7 +277,7 @@ export function useClassroomPoll(initialPoll: PollState): UseClassroomPollReturn
       }
       setConfirmReset(false);
     },
-    [isFirebaseEnabled, poll, roomId],
+    [useRemoteWrites, poll, roomId],
   );
 
   const onApplyPreset = useCallback(
@@ -261,11 +293,11 @@ export function useClassroomPoll(initialPoll: PollState): UseClassroomPollReturn
       setConfirmReset(false);
       setLiveMessage("수업 주제를 불러왔습니다.");
 
-      if (isFirebaseEnabled) {
+      if (useRemoteWrites) {
         void applyRemotePreset(roomId, nextPoll);
       }
     },
-    [isFirebaseEnabled, poll, roomId],
+    [useRemoteWrites, poll, roomId],
   );
 
   const onRequestReset = useCallback(() => {
@@ -279,24 +311,26 @@ export function useClassroomPoll(initialPoll: PollState): UseClassroomPollReturn
     setConfirmReset(false);
     setLiveMessage("투표가 초기화되었습니다.");
 
-    if (isFirebaseEnabled) {
-      void resetRemoteVotes(roomId);
-    }
-  }, [confirmReset, isFirebaseEnabled, roomId]);
+      if (useRemoteWrites) {
+        void resetRemoteVotes(roomId);
+      }
+    }, [confirmReset, useRemoteWrites, roomId]);
 
   const onSetResultsVisible = useCallback(
     (visible: boolean) => {
       setShowResults(visible);
-      if (isFirebaseEnabled) {
+      if (useRemoteWrites) {
         void setRemoteResultsVisible(roomId, visible);
       }
     },
-    [isFirebaseEnabled, roomId],
+    [useRemoteWrites, roomId],
   );
 
   useEffect(() => {
-    initialPollRef.current = initialPoll;
-    setPoll(initialPoll);
+    if (!arePollsEquivalent(initialPollRef.current, initialPoll)) {
+      initialPollRef.current = initialPoll;
+      setPoll(initialPoll);
+    }
   }, [initialPoll]);
 
   return {

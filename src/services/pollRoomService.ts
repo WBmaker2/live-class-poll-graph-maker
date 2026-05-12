@@ -37,6 +37,51 @@ export function normalizeRoomId(input: string): string {
   return collapsed;
 }
 
+export function replaceOptionLabelPreservingVotes(
+  options: unknown[],
+  optionId: string,
+  label: string,
+): unknown[] {
+  const normalizedLabel = label.trim();
+  if (normalizedLabel.length === 0) {
+    return options;
+  }
+
+  return options.map((option) => {
+    if (option == null || typeof option !== "object") {
+      return option;
+    }
+
+    const optionRecord = option as { id?: string; votes?: number };
+    if (optionRecord.id !== optionId) {
+      return option;
+    }
+
+    const votes =
+      typeof optionRecord.votes === "number" && Number.isFinite(optionRecord.votes) ? optionRecord.votes : 0;
+
+    return {
+      ...optionRecord,
+      label: normalizedLabel,
+      votes,
+    };
+  });
+}
+
+function resetOptionVotes(options: unknown[]): unknown[] {
+  return options.map((option) => {
+    if (option == null || typeof option !== "object") {
+      return option;
+    }
+
+    const optionRecord = option as { votes?: number };
+    return {
+      ...optionRecord,
+      votes: 0,
+    };
+  });
+}
+
 function getReadyDb(): Firestore | null {
   const { configured, db } = getFirebaseRuntime();
 
@@ -232,33 +277,20 @@ export async function updateRemoteOptionLabel(
 
   const normalizedRoomId = normalizeRoomId(roomId);
   const roomRef = doc(db, "pollRooms", normalizedRoomId);
-  const snapshot = await getDoc(roomRef);
-  if (!snapshot.exists()) {
-    return;
-  }
-
-  const rawData = snapshot.data();
-  const options = Array.isArray(rawData.options) ? rawData.options : [];
-  const updatedOptions = options.map((option: unknown) => {
-    if (option == null || typeof option !== "object") {
-      return option;
+  await runTransaction(db, async (transaction) => {
+    const snapshot = await transaction.get(roomRef);
+    if (!snapshot.exists()) {
+      return;
     }
 
-    const optionRecord = option as { id?: string; votes?: number; color?: string };
-    if (optionRecord.id !== optionId) {
-      return option;
-    }
+    const rawData = snapshot.data();
+    const options = Array.isArray(rawData.options) ? rawData.options : [];
+    const updatedOptions = replaceOptionLabelPreservingVotes(options, optionId, normalizedLabel);
 
-    return {
-      ...option,
-      label: normalizedLabel,
-      votes: optionRecord.votes ?? 0,
-    };
-  });
-
-  await updateDoc(roomRef, {
-    options: updatedOptions,
-    updatedAt: serverTimestamp(),
+    transaction.update(roomRef, {
+      options: updatedOptions,
+      updatedAt: serverTimestamp(),
+    });
   });
 }
 
@@ -274,16 +306,14 @@ export async function applyRemotePreset(roomId: string, presetPoll: PollState): 
     ...option,
     votes: 0,
   }));
-  await setDoc(
-    roomRef,
-    {
+  await runTransaction(db, async (transaction) => {
+    transaction.set(roomRef, {
       question: presetPoll.question,
       options: resetPoll,
       showResults: false,
       updatedAt: serverTimestamp(),
-    },
-    { merge: true },
-  );
+    });
+  });
 }
 
 export async function resetRemoteVotes(roomId: string): Promise<void> {
@@ -294,30 +324,21 @@ export async function resetRemoteVotes(roomId: string): Promise<void> {
 
   const normalizedRoomId = normalizeRoomId(roomId);
   const roomRef = doc(db, "pollRooms", normalizedRoomId);
-
-  const snapshot = await getDoc(roomRef);
-  if (!snapshot.exists()) {
-    return;
-  }
-
-  const rawData = snapshot.data();
-  const options = Array.isArray(rawData.options) ? rawData.options : [];
-  const resetOptions = options.map((option: unknown) => {
-    if (option == null || typeof option !== "object") {
-      return option;
+  await runTransaction(db, async (transaction) => {
+    const snapshot = await transaction.get(roomRef);
+    if (!snapshot.exists()) {
+      return;
     }
 
-    const optionRecord = option as Record<string, unknown>;
-    return {
-      ...optionRecord,
-      votes: 0,
-    };
-  });
+    const rawData = snapshot.data();
+    const options = Array.isArray(rawData.options) ? rawData.options : [];
+    const resetOptions = resetOptionVotes(options);
 
-  await updateDoc(roomRef, {
-    options: resetOptions,
-    showResults: false,
-    updatedAt: serverTimestamp(),
+    transaction.update(roomRef, {
+      options: resetOptions,
+      showResults: false,
+      updatedAt: serverTimestamp(),
+    });
   });
 }
 
