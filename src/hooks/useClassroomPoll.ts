@@ -257,7 +257,7 @@ export function useClassroomPoll(initialPoll: PollState): UseClassroomPollReturn
       setConfirmReset(false);
       setLiveMessage("");
     },
-      [useRemoteWrites, poll, roomId],
+    [useRemoteWrites, poll, roomId],
   );
 
   const onOptionLabelChange = useCallback(
@@ -311,10 +311,10 @@ export function useClassroomPoll(initialPoll: PollState): UseClassroomPollReturn
     setConfirmReset(false);
     setLiveMessage("투표가 초기화되었습니다.");
 
-      if (useRemoteWrites) {
-        void resetRemoteVotes(roomId);
-      }
-    }, [confirmReset, useRemoteWrites, roomId]);
+    if (useRemoteWrites) {
+      void resetRemoteVotes(roomId);
+    }
+  }, [confirmReset, useRemoteWrites, roomId]);
 
   const onSetResultsVisible = useCallback(
     (visible: boolean) => {
