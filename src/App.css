@@ -287,6 +287,13 @@ section {
   margin: 0;
 }
 
+.room-panel .room-teacher {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
 .room-panel .room-form {
   display: grid;
   gap: 8px;

@@ -35,7 +35,15 @@ npm run dev
 이 앱은 Firebase 설정이 없으면 기본적으로 **로컬 모드**로 동작합니다.
 
 - 로컬 모드: 브라우저 내 상태로 즉시 반영되는 단일 기기/수업 세션 모드
-- Firebase 모드: `VITE_FIREBASE_*` 환경변수가 모두 충족되면 실시간 방 코드(pollRooms) 동기화 모드
+- Firebase 모드: `VITE_FIREBASE_*` 환경변수가 모두 충족되면 실시간 방 코드(pollRooms) 동기화 모드. 방에 들어가기 전에는 이 기기에서만 연습할 수 있습니다.
+
+### 실시간 방 사용법
+
+1. 교사가 `교사 구글 로그인` 후 `새 방 만들기`를 누릅니다. 추측하기 어려운 8자리 방 코드가 자동으로 만들어집니다.
+2. `공유 링크 복사`로 학생에게 링크를 보냅니다. 학생은 로그인 없이 투표만 할 수 있습니다.
+3. 질문·선택지 수정, 결과 공개, 초기화는 방을 만든 교사에게만 보이고, 서버 규칙에서도 그 교사만 할 수 있습니다.
+
+교사 로그인 기능이 생기기 전에 만든 방은 주인이 없어 더 이상 열리지 않습니다. 새 방을 만들어 주세요.
 
 ## Firebase 설정
 
@@ -69,33 +77,32 @@ GitHub Pages 같은 배포 빌드에서도 동일 키를 전달해야 Firebase �
 
 ## Firestore 규칙
 
-루트의 `firestore.rules`는 실서비스 최소 동기화 규칙을 적용합니다.
+루트의 `firestore.rules`가 `pollRooms` 접근을 다음과 같이 제한합니다.
 
-```bash
-rules_version = '2';
-service cloud.firestore {
-  match /databases/{database}/documents {
-    match /pollRooms/{roomId} {
-      allow read, write: if roomId.matches('^[a-z0-9-]{3,32}$');
-    }
-  }
-}
-```
+| 작업 | 로그인하지 않은 학생 | 방을 만든 교사 | 다른 교사 |
+|---|---|---|---|
+| 방 코드로 방 열기 | 가능 | 가능 | 가능 |
+| 방 목록 조회 | 불가 | 불가 | 불가 |
+| 한 번에 한 표 추가 | 가능 | 가능 | 가능 |
+| 질문·선택지·결과 공개·초기화 | 불가 | 가능 | 불가 |
+| 방 삭제 | 불가 | 가능 | 불가 |
 
 `firebase.json`은 `firestore.rules`를 가리키도록 구성되어 있습니다.
 
-배포 시 다음 중 하나를 사용하세요.
+배포 순서를 지켜 주세요. 규칙을 먼저 바꾸면 이전 화면에서 투표가 멈춥니다.
+
+1. Firebase Console의 Authentication에서 Google 로그인을 켜고, 승인된 도메인에 `wbmaker2.github.io`를 추가합니다.
+2. 새 화면을 GitHub Pages에 배포합니다.
+3. 아래 방법 중 하나로 Firestore 규칙을 배포합니다.
 
 - Firebase CLI: `firebase deploy --only firestore:rules`
 - Firebase Console: 규칙 탭에 동일 내용을 반영
 
-현재 프로젝트(`live-class-poll-wbmaker2`)에는 기본 Firestore 데이터베이스와 위 규칙이 배포되어 있습니다.
-
 ## 보안 주의
 
-- 이 규칙은 데모/학급 수준의 간단 제약입니다. 인증(`request.auth`) 기반 쓰기 제한은 아직 넣지 않았습니다.
-- 방 코드는 공유 링크로 노출되므로 수업 외 유출 위험이 있습니다. 수업 종료 후 `투표 초기화` 또는 방 코드 변경으로 정리하세요.
-- 교육용으로 실제 수강생 기기까지 확장할 때는 인증, 교사 권한 체크, 삭제·재설정 가드 등을 추가해 주세요.
+- 구글 계정이 있으면 누구나 자기 방을 만들 수 있습니다. 다른 사람의 방은 바꿀 수 없습니다.
+- 학생은 로그인하지 않으므로 한 학생이 여러 번 투표하는 것은 막지 않습니다.
+- 공유 링크를 아는 사람은 방을 보고 투표할 수 있으니 수업에 참여하는 학생에게만 보내세요.
 - Firebase 키는 민감 정보가 아니더라도 레포 공개 시 과도한 오남용을 막기 위해 규칙·도메인 제한을 별도로 강화해 주세요.
 
 ## GitHub Pages 배포 준비
@@ -118,6 +125,7 @@ service cloud.firestore {
 
 ```bash
 npm test
+npm run test:rules   # Java 21 이상 필요
 npm run build
 npm run e2e
 ```

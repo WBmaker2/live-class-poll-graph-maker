@@ -5,11 +5,10 @@ import { useClassroomPoll } from "./useClassroomPoll";
 import { useMemo } from "react";
 
 const getFirebaseRuntimeMock = vi.fn();
-const ensurePollRoomMock = vi.fn();
 const listenToPollRoomMock = vi.fn();
 const castRemoteVoteMock = vi.fn();
 const updateRemoteQuestionMock = vi.fn();
-const updateRemoteOptionLabelMock = vi.fn();
+const updateRemoteOptionsMock = vi.fn();
 const applyRemotePresetMock = vi.fn();
 const resetRemoteVotesMock = vi.fn();
 const setRemoteResultsVisibleMock = vi.fn();
@@ -21,17 +20,24 @@ vi.mock("../services/firebaseConfig", () => ({
 vi.mock("../services/pollRoomService", () => ({
   applyRemotePreset: (...args: unknown[]) => applyRemotePresetMock(...args),
   castRemoteVote: (...args: unknown[]) => castRemoteVoteMock(...args),
-  ensurePollRoom: (...args: unknown[]) => ensurePollRoomMock(...args),
+  createPollRoom: vi.fn(),
   listenToPollRoom: (...args: unknown[]) => listenToPollRoomMock(...args),
   normalizeRoomId: (value: string) => value.toLowerCase().trim().replace(/[\s_]+/g, "-"),
   resetRemoteVotes: (...args: unknown[]) => resetRemoteVotesMock(...args),
   setRemoteResultsVisible: (...args: unknown[]) => setRemoteResultsVisibleMock(...args),
-  updateRemoteOptionLabel: (...args: unknown[]) => updateRemoteOptionLabelMock(...args),
+  updateRemoteOptions: (...args: unknown[]) => updateRemoteOptionsMock(...args),
   updateRemoteQuestion: (...args: unknown[]) => updateRemoteQuestionMock(...args),
+}));
+
+vi.mock("../services/teacherAuth", () => ({
+  signInTeacher: vi.fn(),
+  signOutTeacher: vi.fn(),
+  watchTeacher: () => () => undefined,
 }));
 
 afterEach(() => {
   cleanup();
+  window.history.replaceState({}, "", "/");
   vi.clearAllMocks();
 });
 
@@ -61,7 +67,7 @@ describe("useClassroomPoll", () => {
       db: {} as never,
       missingKeys: [],
     });
-    ensurePollRoomMock.mockResolvedValue(undefined);
+    window.history.replaceState({}, "", "/?room=abcd2345");
     castRemoteVoteMock.mockResolvedValue(undefined);
     listenToPollRoomMock.mockImplementation(
       (

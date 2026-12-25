@@ -2,7 +2,85 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     match /pollRooms/{roomId} {
-      allow read, write: if roomId.matches('^[a-z0-9-]{3,32}$');
+      // Rooms made before teacher login have no owner and stay closed.
+      function hasOwner() {
+        return 'ownerUid' in resource.data;
+      }
+
+      function isTeacher() {
+        return request.auth != null
+          && request.auth.token.firebase.sign_in_provider == 'google.com';
+      }
+
+      function isRoomOwner() {
+        return isTeacher() && hasOwner() && resource.data.ownerUid == request.auth.uid;
+      }
+
+      function optionIds() {
+        return ['pizza', 'chicken', 'tteokbokki', 'burger'];
+      }
+
+      function validOption(option, index) {
+        return option.keys().hasOnly(['id', 'label', 'color'])
+          && option.id == optionIds()[index]
+          && option.label is string && option.label.size() > 0 && option.label.size() <= 60
+          && option.color is string && option.color.size() <= 20;
+      }
+
+      function validVotes(votes) {
+        return votes.keys().hasOnly(optionIds())
+          && votes.pizza is int && votes.pizza >= 0
+          && votes.chicken is int && votes.chicken >= 0
+          && votes.tteokbokki is int && votes.tteokbokki >= 0
+          && votes.burger is int && votes.burger >= 0;
+      }
+
+      function validRoom(room) {
+        return room.keys().hasOnly(['ownerUid', 'question', 'options', 'votes', 'showResults', 'updatedAt'])
+          && room.ownerUid is string
+          && room.question is string && room.question.size() > 0 && room.question.size() <= 200
+          && room.options is list && room.options.size() == 4
+          && validOption(room.options[0], 0)
+          && validOption(room.options[1], 1)
+          && validOption(room.options[2], 2)
+          && validOption(room.options[3], 3)
+          && validVotes(room.votes)
+          && room.showResults is bool
+          && room.updatedAt == request.time;
+      }
+
+      function votesStartAtZero(votes) {
+        return votes.pizza == 0 && votes.chicken == 0 && votes.tteokbokki == 0 && votes.burger == 0;
+      }
+
+      // One request may raise one option by one, and change nothing else.
+      function addsOneVote() {
+        let before = resource.data;
+        let after = request.resource.data;
+        return after.diff(before).affectedKeys().hasOnly(['votes', 'updatedAt'])
+          && after.updatedAt == request.time
+          && validVotes(after.votes)
+          && after.votes.diff(before.votes).affectedKeys().size() == 1
+          && after.votes.pizza + after.votes.chicken + after.votes.tteokbokki + after.votes.burger
+            == before.votes.pizza + before.votes.chicken + before.votes.tteokbokki + before.votes.burger + 1;
+      }
+
+      allow get: if resource == null || hasOwner();
+
+      allow create: if isTeacher()
+        && roomId.matches('^[a-z2-9]{8}$')
+        && request.resource.data.ownerUid == request.auth.uid
+        && validRoom(request.resource.data)
+        && votesStartAtZero(request.resource.data.votes);
+
+      allow update: if hasOwner() && (
+        addsOneVote()
+        || (isRoomOwner()
+          && request.resource.data.ownerUid == resource.data.ownerUid
+          && validRoom(request.resource.data))
+      );
+
+      allow delete: if isRoomOwner();
     }
   }
 }

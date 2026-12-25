@@ -5,15 +5,16 @@ import { castVote, resetVotes, totalVotes, updateOptionLabel, updateQuestion } f
 import {
   applyRemotePreset,
   castRemoteVote,
-  ensurePollRoom,
+  createPollRoom,
   listenToPollRoom,
   normalizeRoomId,
   resetRemoteVotes,
   setRemoteResultsVisible,
-  updateRemoteOptionLabel,
+  updateRemoteOptions,
   updateRemoteQuestion,
 } from "../services/pollRoomService";
 import { getFirebaseRuntime } from "../services/firebaseConfig";
+import { signInTeacher, signOutTeacher, watchTeacher, type Teacher } from "../services/teacherAuth";
 
 type ClassroomMode = "local" | "firebase";
 
@@ -29,6 +30,14 @@ type UseClassroomPollReturn = {
   errorMessage: string;
   liveMessage: string;
   confirmReset: boolean;
+  loginAvailable: boolean;
+  teacher: Teacher | null;
+  canManage: boolean;
+  canVote: boolean;
+  isCreatingRoom: boolean;
+  signIn: () => void;
+  signOut: () => void;
+  createRoom: () => void;
   vote: (optionId: string) => void;
   updateQuestion: (question: string) => void;
   updateOptionLabel: (optionId: string, label: string) => void;
@@ -39,21 +48,25 @@ type UseClassroomPollReturn = {
   clearError: () => void;
 };
 
-type OnValue = (poll: PollState, showResults: boolean) => void;
+type OnValue = (poll: PollState, showResults: boolean, ownerUid: string) => void;
 
 const DEFAULT_ROOM_ID = "classroom";
+const UNAVAILABLE_ROOM_MESSAGE =
+  "사용할 수 없는 방입니다. 방 코드를 확인하거나 선생님께 새 공유 링크를 받아 주세요.";
 
-function getInitialRoomId(): string {
+// With Firebase, an empty id means practising without a room.
+function getInitialRoomId(isFirebaseEnabled: boolean): string {
+  const fallbackRoomId = isFirebaseEnabled ? "" : DEFAULT_ROOM_ID;
   if (typeof window === "undefined") {
-    return DEFAULT_ROOM_ID;
+    return fallbackRoomId;
   }
 
-  const params = new URLSearchParams(window.location.search);
-  return normalizeRoomId(params.get("room") ?? DEFAULT_ROOM_ID);
+  const roomParam = new URLSearchParams(window.location.search).get("room");
+  return roomParam ? normalizeRoomId(roomParam) : fallbackRoomId;
 }
 
 function getRoomUrl(nextRoomId: string): string {
-  if (typeof window === "undefined") {
+  if (typeof window === "undefined" || nextRoomId === "") {
     return "";
   }
 
@@ -86,38 +99,39 @@ function arePollsEquivalent(left: PollState, right: PollState): boolean {
 }
 
 export function useClassroomPoll(initialPoll: PollState): UseClassroomPollReturn {
+  const runtime = getFirebaseRuntime();
+  const isFirebaseEnabled = runtime.configured && runtime.db != null;
+
   const [poll, setPoll] = useState<PollState>(initialPoll);
   const [showResults, setShowResults] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
-  const [roomId, setRoomId] = useState(() => getInitialRoomId());
+  const [roomId, setRoomId] = useState(() => getInitialRoomId(isFirebaseEnabled));
   const [isRemoteActive, setIsRemoteActive] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [liveMessage, setLiveMessage] = useState("");
-  const [isConnecting, setIsConnecting] = useState(false);
+  const [isConnecting, setIsConnecting] = useState(isFirebaseEnabled && roomId !== "");
   const [statusMessage, setStatusMessage] = useState("");
   const [mode, setMode] = useState<ClassroomMode>("local");
+  const [teacher, setTeacher] = useState<Teacher | null>(null);
+  const [ownerUid, setOwnerUid] = useState("");
+  const [isRoomUnavailable, setIsRoomUnavailable] = useState(false);
+  const [isCreatingRoom, setIsCreatingRoom] = useState(false);
 
   const initialPollRef = useRef(initialPoll);
-  const mountedRef = useRef(true);
 
   const total = totalVotes(poll);
   const roomUrl = getRoomUrl(roomId);
 
-  const runtime = getFirebaseRuntime();
-  const isFirebaseEnabled = runtime.configured && runtime.db != null;
   const useRemoteWrites = isFirebaseEnabled && isRemoteActive;
+  const canVote = !isConnecting && !isRoomUnavailable;
+  const canManage = useRemoteWrites ? teacher != null && teacher.uid === ownerUid : canVote;
+
+  useEffect(() => (isFirebaseEnabled ? watchTeacher(setTeacher) : undefined), [isFirebaseEnabled]);
 
   useEffect(() => {
-    mountedRef.current = true;
-    return () => {
-      mountedRef.current = false;
-    };
-  }, []);
-
-  useEffect(() => {
-    setMode(isFirebaseEnabled ? "firebase" : "local");
-    setStatusMessage(getModeMessage(isFirebaseEnabled ? "firebase" : "local"));
-    if (!isFirebaseEnabled) {
+    setIsRoomUnavailable(false);
+    setOwnerUid("");
+    if (!isFirebaseEnabled || roomId === "") {
       setIsConnecting(false);
       setIsRemoteActive(false);
       setMode("local");
@@ -131,59 +145,53 @@ export function useClassroomPoll(initialPoll: PollState): UseClassroomPollReturn
     setStatusMessage("Firebase 실시간 모드 연결 중...");
     setErrorMessage("");
 
-    let unsubscribe = () => {};
     let cancelled = false;
 
-    const roomKey = roomId;
-    void (async () => {
-      try {
-        await ensurePollRoom(roomKey, initialPollRef.current);
-        if (!mountedRef.current || cancelled) {
+    const handleValue: OnValue = (nextPoll, nextShowResults, nextOwnerUid) => {
+      if (cancelled) {
+        return;
+      }
+
+      setPoll(nextPoll);
+      setShowResults(nextShowResults);
+      setOwnerUid(nextOwnerUid);
+      setIsConnecting(false);
+      setIsRemoteActive(true);
+      setIsRoomUnavailable(false);
+      setMode("firebase");
+      setErrorMessage((current) => (current === UNAVAILABLE_ROOM_MESSAGE ? "" : current));
+      setStatusMessage("Firebase 실시간 모드");
+    };
+
+    const unsubscribe = listenToPollRoom(
+      roomId,
+      initialPollRef.current,
+      handleValue,
+      (error) => {
+        if (cancelled) {
           return;
         }
 
-        const handler: OnValue = (nextPoll, nextShowResults) => {
-          if (!mountedRef.current || cancelled) {
-            return;
-          }
-
-          setPoll(nextPoll);
-          setShowResults(nextShowResults);
-          setIsConnecting(false);
-          setIsRemoteActive(true);
-          setMode("firebase");
-          setErrorMessage("");
-          setStatusMessage("Firebase 실시간 모드");
-        };
-
-        unsubscribe = listenToPollRoom(
-          roomKey,
-          initialPollRef.current,
-          handler,
-          (error) => {
-            if (!mountedRef.current || cancelled) {
-              return;
-            }
-
-            setErrorMessage(`실시간 연결 오류: ${error.message}`);
-            setIsConnecting(false);
-            setIsRemoteActive(false);
-            setMode("local");
-            setStatusMessage("로컬 모드");
-          },
-        );
-      } catch (error) {
-        if (!mountedRef.current || cancelled) {
-          return;
-        }
-
-        setErrorMessage(`${error}`);
+        setErrorMessage(`실시간 연결 오류: ${error.message}`);
         setIsConnecting(false);
         setIsRemoteActive(false);
         setMode("local");
         setStatusMessage("로컬 모드");
-      }
-    })();
+      },
+      () => {
+        if (cancelled) {
+          return;
+        }
+
+        setPoll(initialPollRef.current);
+        setShowResults(false);
+        setIsConnecting(false);
+        setIsRemoteActive(false);
+        setIsRoomUnavailable(true);
+        setStatusMessage("방에 연결되지 않았습니다.");
+        setErrorMessage(UNAVAILABLE_ROOM_MESSAGE);
+      },
+    );
 
     return () => {
       cancelled = true;
@@ -193,6 +201,24 @@ export function useClassroomPoll(initialPoll: PollState): UseClassroomPollReturn
   }, [isFirebaseEnabled, roomId]);
 
   const clearError = useCallback(() => setErrorMessage(""), []);
+
+  const saveRemote = useCallback((change: Promise<void>) => {
+    setErrorMessage("");
+    change.catch(() => setErrorMessage("변경 내용을 저장하지 못했습니다. 로그인과 연결 상태를 확인해 주세요."));
+  }, []);
+
+  const showError = useCallback((error: unknown) => {
+    setErrorMessage(error instanceof Error ? error.message : String(error));
+  }, []);
+
+  const signIn = useCallback(() => {
+    setErrorMessage("");
+    signInTeacher().catch(showError);
+  }, [showError]);
+
+  const signOut = useCallback(() => {
+    signOutTeacher().catch(showError);
+  }, [showError]);
 
   const changeRoom = useCallback((inputRoomId: string) => {
     const nextRoomId = normalizeRoomId(inputRoomId);
@@ -212,6 +238,18 @@ export function useClassroomPoll(initialPoll: PollState): UseClassroomPollReturn
     }
   }, [roomId]);
 
+  const createRoom = useCallback(() => {
+    if (teacher == null || isCreatingRoom) {
+      return;
+    }
+
+    setIsCreatingRoom(true);
+    createPollRoom(teacher.uid, poll)
+      .then(changeRoom)
+      .catch(() => setErrorMessage("방을 만들지 못했습니다. 로그인과 연결 상태를 확인해 주세요."))
+      .finally(() => setIsCreatingRoom(false));
+  }, [teacher, isCreatingRoom, poll, changeRoom]);
+
   const vote = useCallback((optionId: string) => {
     const selected = poll.options.find((option) => option.id === optionId);
     if (!selected) {
@@ -230,6 +268,7 @@ export function useClassroomPoll(initialPoll: PollState): UseClassroomPollReturn
       return;
     }
 
+    setErrorMessage("");
     void castRemoteVote(roomId, optionId)
       .then(() => {
         setLiveMessage("투표를 저장했습니다.");
@@ -246,7 +285,7 @@ export function useClassroomPoll(initialPoll: PollState): UseClassroomPollReturn
       const normalized = question.trim();
 
       if (!isSameQuestion && useRemoteWrites) {
-        void updateRemoteQuestion(roomId, normalized);
+        saveRemote(updateRemoteQuestion(roomId, normalized));
       }
 
       if (isSameQuestion) {
@@ -257,7 +296,7 @@ export function useClassroomPoll(initialPoll: PollState): UseClassroomPollReturn
       setConfirmReset(false);
       setLiveMessage("");
     },
-    [useRemoteWrites, poll, roomId],
+    [useRemoteWrites, poll, roomId, saveRemote],
   );
 
   const onOptionLabelChange = useCallback(
@@ -273,11 +312,11 @@ export function useClassroomPoll(initialPoll: PollState): UseClassroomPollReturn
 
       setPoll(nextPoll);
       if (normalized.length > 0 && previousLabel !== normalized) {
-        void updateRemoteOptionLabel(roomId, optionId, label);
+        saveRemote(updateRemoteOptions(roomId, nextPoll.options));
       }
       setConfirmReset(false);
     },
-    [useRemoteWrites, poll, roomId],
+    [useRemoteWrites, poll, roomId, saveRemote],
   );
 
   const onApplyPreset = useCallback(
@@ -294,10 +333,10 @@ export function useClassroomPoll(initialPoll: PollState): UseClassroomPollReturn
       setLiveMessage("수업 주제를 불러왔습니다.");
 
       if (useRemoteWrites) {
-        void applyRemotePreset(roomId, nextPoll);
+        saveRemote(applyRemotePreset(roomId, nextPoll));
       }
     },
-    [useRemoteWrites, poll, roomId],
+    [useRemoteWrites, poll, roomId, saveRemote],
   );
 
   const onRequestReset = useCallback(() => {
@@ -312,18 +351,18 @@ export function useClassroomPoll(initialPoll: PollState): UseClassroomPollReturn
     setLiveMessage("투표가 초기화되었습니다.");
 
     if (useRemoteWrites) {
-      void resetRemoteVotes(roomId);
+      saveRemote(resetRemoteVotes(roomId, poll.options));
     }
-  }, [confirmReset, useRemoteWrites, roomId]);
+  }, [confirmReset, useRemoteWrites, poll.options, roomId, saveRemote]);
 
   const onSetResultsVisible = useCallback(
     (visible: boolean) => {
       setShowResults(visible);
       if (useRemoteWrites) {
-        void setRemoteResultsVisible(roomId, visible);
+        saveRemote(setRemoteResultsVisible(roomId, visible));
       }
     },
-    [useRemoteWrites, roomId],
+    [useRemoteWrites, roomId, saveRemote],
   );
 
   useEffect(() => {
@@ -345,6 +384,14 @@ export function useClassroomPoll(initialPoll: PollState): UseClassroomPollReturn
     errorMessage,
     liveMessage,
     confirmReset,
+    loginAvailable: isFirebaseEnabled,
+    teacher,
+    canManage,
+    canVote,
+    isCreatingRoom,
+    signIn,
+    signOut,
+    createRoom,
     vote,
     updateQuestion: onQuestionChange,
     updateOptionLabel: onOptionLabelChange,

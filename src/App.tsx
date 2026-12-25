@@ -15,7 +15,14 @@ export default function App() {
     roomId,
     roomUrl,
     mode,
-    isConnecting,
+    loginAvailable,
+    teacher,
+    canManage,
+    canVote,
+    isCreatingRoom,
+    signIn,
+    signOut,
+    createRoom,
     statusMessage,
     liveMessage,
     confirmReset,
@@ -37,20 +44,33 @@ export default function App() {
         <p>투표 결과를 막대그래프, 원그래프, 띠그래프로 바꾸어 비교합니다.</p>
       </section>
 
-      <RoomPanel roomId={roomId} roomUrl={roomUrl} mode={mode} onRoomChange={changeRoom} />
+      <RoomPanel
+        roomId={roomId}
+        roomUrl={roomUrl}
+        mode={mode}
+        loginAvailable={loginAvailable}
+        teacher={teacher}
+        isCreatingRoom={isCreatingRoom}
+        onRoomChange={changeRoom}
+        onSignIn={signIn}
+        onSignOut={signOut}
+        onCreateRoom={createRoom}
+      />
 
       <div className="classroom-grid">
-        <PollBooth poll={poll} onVote={vote} onShowResults={() => setResultsVisible(true)} showResults={showResults} isBusy={isConnecting} />
+        <PollBooth poll={poll} onVote={vote} onShowResults={() => setResultsVisible(true)} showResults={showResults} canManage={canManage} isBusy={!canVote} />
 
-        <TeacherPanel
-          poll={poll}
-          presets={pollPresets}
-          confirmReset={confirmReset}
-          onQuestionChange={updateQuestion}
-          onOptionLabelChange={updateOptionLabel}
-          onApplyPreset={applyPreset}
-          onRequestReset={resetVotes}
-        />
+        {canManage ? (
+          <TeacherPanel
+            poll={poll}
+            presets={pollPresets}
+            confirmReset={confirmReset}
+            onQuestionChange={updateQuestion}
+            onOptionLabelChange={updateOptionLabel}
+            onApplyPreset={applyPreset}
+            onRequestReset={resetVotes}
+          />
+        ) : null}
       </div>
 
       <p className="mode-banner" role="status" aria-live="polite">

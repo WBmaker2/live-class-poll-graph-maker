@@ -1,18 +1,31 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { normalizeRoomId } from "../services/pollRoomService";
+import type { Teacher } from "../services/teacherAuth";
 
 type RoomPanelProps = {
   roomId: string;
   roomUrl: string;
   mode: "local" | "firebase";
+  loginAvailable: boolean;
+  teacher: Teacher | null;
+  isCreatingRoom: boolean;
   onRoomChange: (roomId: string) => void;
+  onSignIn: () => void;
+  onSignOut: () => void;
+  onCreateRoom: () => void;
 };
 
 export function RoomPanel({
   roomId,
   roomUrl,
   mode,
+  loginAvailable,
+  teacher,
+  isCreatingRoom,
   onRoomChange,
+  onSignIn,
+  onSignOut,
+  onCreateRoom,
 }: RoomPanelProps) {
   const [draftRoomId, setDraftRoomId] = useState(roomId);
   const [message, setMessage] = useState("");
@@ -22,6 +35,11 @@ export function RoomPanel({
   }, [roomId]);
 
   function syncRoomValue(inputRoomId: string) {
+    if (inputRoomId.trim() === "") {
+      setDraftRoomId(roomId);
+      return;
+    }
+
     const normalizedRoomId = normalizeRoomId(inputRoomId);
     setDraftRoomId(normalizedRoomId);
     onRoomChange(normalizedRoomId);
@@ -60,6 +78,29 @@ export function RoomPanel({
         {mode === "firebase" ? "Firebase 실시간 모드" : "로컬 모드"}
       </p>
 
+      {loginAvailable ? (
+        <div className="room-teacher">
+          {teacher ? (
+            <>
+              <p>교사 로그인: {teacher.email}</p>
+              <button className="primary-button" type="button" onClick={onCreateRoom} disabled={isCreatingRoom}>
+                {isCreatingRoom ? "방 만드는 중..." : "새 방 만들기"}
+              </button>
+              <button className="ghost-button" type="button" onClick={onSignOut}>
+                로그아웃
+              </button>
+            </>
+          ) : (
+            <>
+              <p>학생은 로그인 없이 투표합니다. 방을 만들고 관리하려면 로그인해 주세요.</p>
+              <button className="secondary-button" type="button" onClick={onSignIn}>
+                교사 구글 로그인
+              </button>
+            </>
+          )}
+        </div>
+      ) : null}
+
       <form className="room-form" onSubmit={handleSubmit} aria-label="방 코드">
         <label className="field">
           <span>방 코드</span>
@@ -76,14 +117,18 @@ export function RoomPanel({
         </button>
       </form>
 
-      <div className="room-url-block">
-        <span>공유 링크</span>
-        <input readOnly value={roomUrl} aria-label="공유 링크" />
-      </div>
+      {roomUrl ? (
+        <>
+          <div className="room-url-block">
+            <span>공유 링크</span>
+            <input readOnly value={roomUrl} aria-label="공유 링크" />
+          </div>
 
-      <button type="button" className="primary-button room-copy-button" onClick={handleCopy}>
-        공유 링크 복사
-      </button>
+          <button type="button" className="primary-button room-copy-button" onClick={handleCopy}>
+            공유 링크 복사
+          </button>
+        </>
+      ) : null}
       <p role="status" aria-live="polite" className="field-warning">
         {message}
       </p>

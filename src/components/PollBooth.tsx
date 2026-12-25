@@ -7,10 +7,11 @@ type PollBoothProps = {
   onVote: (optionId: string) => void;
   onShowResults: () => void;
   showResults: boolean;
+  canManage: boolean;
   isBusy?: boolean;
 };
 
-export function PollBooth({ poll, onVote, onShowResults, showResults, isBusy = false }: PollBoothProps) {
+export function PollBooth({ poll, onVote, onShowResults, showResults, canManage, isBusy = false }: PollBoothProps) {
   const total = totalVotes(poll);
 
   return (
@@ -41,9 +42,11 @@ export function PollBooth({ poll, onVote, onShowResults, showResults, isBusy = f
         ))}
       </div>
 
-      <button className="primary-button" type="button" onClick={onShowResults} disabled={isBusy}>
-        {showResults ? "결과 업데이트" : "결과 보기"}
-      </button>
+      {canManage ? (
+        <button className="primary-button" type="button" onClick={onShowResults} disabled={isBusy}>
+          {showResults ? "결과 업데이트" : "결과 보기"}
+        </button>
+      ) : null}
     </section>
   );
 }
