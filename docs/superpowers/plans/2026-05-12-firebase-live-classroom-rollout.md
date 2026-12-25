@@ -338,7 +338,7 @@ This MVP rule is intentionally simple for classroom demos; README must tell teac
 
 **Files:**
 - Modify: `README.md`
-- Possibly modify: `/Users/kimhongnyeon/Dev/codex/vibecoding-lab` admin/static data, depending on the current HVC registration workflow.
+- Possibly modify: `~/Dev/codex/vibecoding-lab` admin/static data, depending on the current HVC registration workflow.
 
 - [ ] **Step 1: Prepare public metadata**
 

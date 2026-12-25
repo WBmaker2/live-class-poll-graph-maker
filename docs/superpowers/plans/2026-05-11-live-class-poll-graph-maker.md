@@ -12,7 +12,7 @@
 
 ## Current Repo State
 
-- Path: `/Users/kimhongnyeon/Dev/codex/live-class-poll-graph-maker`
+- Path: `~/Dev/codex/live-class-poll-graph-maker`
 - Current files: empty directory except this plan after creation.
 - Git state: no `.git` repository yet.
 - Implementation assumption: start from an empty greenfield folder and initialize Git during Task 1.
